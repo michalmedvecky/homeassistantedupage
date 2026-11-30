@@ -236,6 +236,7 @@ async def test_always_creates_canteen_calendar(hass: HomeAssistant):
         "edupage_canteen_calendar_1",
         "edupage_assignments_1",
         "edupage_consultations_1",
+        "edupage_1_lessons",
     }
 
 

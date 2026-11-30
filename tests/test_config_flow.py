@@ -271,7 +271,7 @@ async def test_options_flow_stores_selected_subjects(
     )
 
     assert result["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {CONF_SUBJECT_IDS: ["2"], "consultations_my_teachers": True, "participation_deadline_hours": 24, "convert_letter_grades": False, **{f"letter_grade_{letter}": value for letter, value in zip("abcdef", (1, 2, 3, 4, 5, 5))}}
+    assert config_entry.options == {CONF_SUBJECT_IDS: ["2"], "consultations_my_teachers": True, "participation_deadline_hours": 24, "hide_technical_notifications": True, "convert_letter_grades": False, **{f"letter_grade_{letter}": value for letter, value in zip("abcdef", (1, 2, 3, 4, 5, 5))}}
 
 
 async def test_options_flow_allows_empty_selection(
@@ -293,7 +293,7 @@ async def test_options_flow_allows_empty_selection(
     )
 
     assert result["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY
-    assert config_entry.options == {CONF_SUBJECT_IDS: [], "consultations_my_teachers": True, "participation_deadline_hours": 24, "convert_letter_grades": False, **{f"letter_grade_{letter}": value for letter, value in zip("abcdef", (1, 2, 3, 4, 5, 5))}}
+    assert config_entry.options == {CONF_SUBJECT_IDS: [], "consultations_my_teachers": True, "participation_deadline_hours": 24, "hide_technical_notifications": True, "convert_letter_grades": False, **{f"letter_grade_{letter}": value for letter, value in zip("abcdef", (1, 2, 3, 4, 5, 5))}}
 
 async def test_options_update_listener_reloads_entry(
         hass: HomeAssistant,
@@ -343,7 +343,7 @@ async def test_options_form_uses_current_ha_serializer(hass, config_entry):
     hass.data[DOMAIN][config_entry.entry_id] = coordinator
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     fields = probatio.to_field_list(result["data_schema"], custom_serializer=cv.custom_serializer)
-    assert len(fields) == 10
+    assert len(fields) == 11
 
 
 async def test_reconfigure_rejects_account_without_configured_child(hass, config_entry):

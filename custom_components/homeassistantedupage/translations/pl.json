@@ -78,7 +78,8 @@
           "letter_grade_c": "Wartość liczbowa oceny C",
           "letter_grade_d": "Wartość liczbowa oceny D",
           "letter_grade_e": "Wartość liczbowa oceny E",
-          "letter_grade_f": "Wartość liczbowa oceny F"
+          "letter_grade_f": "Wartość liczbowa oceny F",
+          "hide_technical_notifications": "Ukryj powiadomienia techniczne h_*"
         },
         "data_description": {
           "convert_letter_grades": "Włączenie przeliczania oznacza średnie ważone zarówno dla ocen literowych, jak i liczbowych. Po wyłączeniu średnie ocen liczbowych pozostają arytmetyczne."
@@ -164,6 +165,16 @@
       },
       "cancel_consultation": {
         "name": "Anuluj wybraną konsultację"
+      }
+    },
+    "calendar": {
+      "lessons": {
+        "name": "Tematy lekcji"
+      }
+    },
+    "sensor": {
+      "subject_plans": {
+        "name": "Plany nauczania"
       }
     }
   }

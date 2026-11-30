@@ -187,6 +187,17 @@ class Edupage:
                           entry_id=getattr(self, "entry_id", None), student_id=getattr(self, "student_id", None))
             raise UpdateFailed(f"EduPage session load failed: {e}") from e
 
+    async def get_learning_plans(self, student, kind, *args):
+        """Read an optional source without converting its errors to reauth.
+
+        Caller owns the shared lock. Session expiry is still handled by the
+        normal account reload, not by a module's permission/login response.
+        """
+        if self.auth_failed or self.context_invalid:
+            raise UpdateFailed("Learning plans require a valid account context")
+        method = self.api.get_lesson_plans if kind == "lesson_plans" else self.api.get_subject_plans
+        return await finish_before_cancel(self.hass.async_add_executor_job(method, student, *args))
+
     async def get_classes(self):
         try:
             return await self._async_executor(self.api.get_classes)

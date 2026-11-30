@@ -248,6 +248,8 @@ async def async_setup_entry(
 
     for kind in ("open_registrations", "free_consultation_slots", "own_consultations", "next_consultation_block"):
         sensors.append(EduPageParticipationSensor(coordinator, student_id, student_name, kind))
+    from .learning_plans import EduPageSubjectPlansSensor
+    sensors.append(EduPageSubjectPlansSensor(coordinator, coordinator.data.get("student", {})))
     async_add_entities(sensors, True)
 
 

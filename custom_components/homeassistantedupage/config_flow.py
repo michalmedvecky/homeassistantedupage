@@ -578,6 +578,8 @@ class EdupageOptionsFlow(config_entries.OptionsFlow):
                             mode=selector.SelectSelectorMode.DROPDOWN,
                         )
                     ),
+                    vol.Optional("hide_technical_notifications",
+                                 default=self.config_entry.options.get("hide_technical_notifications", True)): bool,
                     vol.Optional(CONF_LETTER_GRADES,
                                  default=self.config_entry.options.get(CONF_LETTER_GRADES, False)): bool,
                     **{

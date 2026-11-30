@@ -422,6 +422,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady("EduPage session could not be loaded") from None
 
 
+    from .learning_plans import LearningPlanCache, CONF_HIDE_TECHNICAL, visible_notifications, raw_type
+    from homeassistant.util import dt as dt_util
+    learning_cache = LearningPlanCache()
+
+    @callback
+    def fire_learning_event(kind, attributes):
+        hass.bus.async_fire(kind, {"entry_id": entry.entry_id, **attributes})
+
     first_fetch = True
     startup_student = None
 
@@ -452,6 +460,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
                 data = await _collect_data(edupage, student, student_name,
                                            include_consultations=not first_fetch)
+                data["_learning_signals"] = [e for e in data.get("notifications", [])
+                    if raw_type(e) in ("h_dailyplan", "h_clearplany")]
+                if not first_fetch:
+                    await learning_cache.update(edupage, student, data, dt_util.now(), fire_learning_event)
+                else:
+                    data.update(learning_cache.snapshot())
+                data["notifications"] = visible_notifications(data.get("notifications", []),
+                    entry.options.get(CONF_HIDE_TECHNICAL, True))
                 startup_student = student
                 first_fetch = False
                 return data
@@ -475,6 +491,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     coordinator.edupage = edupage
     coordinator.fetch_lock = fetch_lock
+    coordinator.learning_cache = learning_cache
 
     try:
         hass.data[DOMAIN][entry.entry_id] = coordinator
@@ -523,6 +540,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.async_on_unload(cancel_consultations)
 
         entry.async_on_unload(async_at_started(hass, load_consultations_after_start))
+
+        async def load_learning_plans():
+            async with fetch_lock:
+                data = dict(coordinator.data or {})
+                # Each source catches its own failure; cancellation is propagated
+                # only once its executor work has finished under the lock.
+                await learning_cache.update(edupage, startup_student, data, dt_util.now(), fire_learning_event)
+                coordinator.async_set_updated_data(data)
+
+        @callback
+        def load_learning_after_start(_hass):
+            task = hass.async_create_background_task(load_learning_plans(), f"EduPage lesson plans {entry.entry_id}")
+            coordinator._startup_learning_plans_task = task
+
+            @callback
+            def cancel_learning():
+                task.cancel()
+
+            entry.async_on_unload(cancel_learning)
+
+        entry.async_on_unload(async_at_started(hass, load_learning_after_start))
+
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
@@ -715,14 +754,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _LOGGER.debug("INIT called async_unload_entry")
 
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
-    pending = getattr(coordinator, "_startup_consultations_task", None)
-    if isinstance(pending, asyncio.Task):
-        pending.cancel()
-        try:
-            # Session workers finish restoration before this task terminates.
-            await pending
-        except asyncio.CancelledError:
-            pass
+    for task_name in ("_startup_consultations_task", "_startup_learning_plans_task"):
+        pending = getattr(coordinator, task_name, None)
+        if isinstance(pending, asyncio.Task):
+            pending.cancel()
+            try:
+                await pending
+            except asyncio.CancelledError:
+                pass
 
     unload_results = await asyncio.gather(
         *(

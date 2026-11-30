@@ -36,6 +36,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     )
     calendars.append(edupage_assignments_calendar)
 
+    from .learning_plans import EduPageLessonCalendar
+    calendars.append(EduPageLessonCalendar(coordinator, coordinator.data.get("student", {})))
     calendars.append(EduPageConsultationCalendar(coordinator, entry.data))
     async_add_entities(calendars)
 

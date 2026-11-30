@@ -78,7 +78,8 @@
           "letter_grade_c": "Číselná hodnota známky C",
           "letter_grade_d": "Číselná hodnota známky D",
           "letter_grade_e": "Číselná hodnota známky E",
-          "letter_grade_f": "Číselná hodnota známky F"
+          "letter_grade_f": "Číselná hodnota známky F",
+          "hide_technical_notifications": "Skrýt technická oznámení h_*"
         },
         "data_description": {
           "convert_letter_grades": "Zapnutí převodu používá vážené průměry pro písmenné i číselné známky. Při vypnutém převodu zůstávají číselné průměry aritmetické."
@@ -164,6 +165,16 @@
       },
       "cancel_consultation": {
         "name": "Zrušit vybranou rezervaci"
+      }
+    },
+    "calendar": {
+      "lessons": {
+        "name": "Probírané učivo"
+      }
+    },
+    "sensor": {
+      "subject_plans": {
+        "name": "Plány výuky"
       }
     }
   }
