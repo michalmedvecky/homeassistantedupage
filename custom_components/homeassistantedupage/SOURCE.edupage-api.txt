@@ -1,4 +1,4 @@
 Modified edupage-api 0.13.4.dev2026113001, GPL-3.0-or-later.
 Corresponding source: release asset edupage_api-0.13.4.dev2026113001.tar.gz
-Prepared local build: corresponding source archive is supplied alongside the ZIP.
+https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113001
 Upstream: https://github.com/EdupageAPI/edupage-api

@@ -1,0 +1,108 @@
+EduPage — instrukce pro HA agenta: učivo a plány výuky
+Interní HACS pre-release: 0.12.1.dev2026113001
+Knihovna: edupage-api 0.13.4.dev2026113001 (přibalený wheel, bez PyPI)
+Repozitář: https://github.com/michalmedvecky/homeassistantedupage
+Release: https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113001
+
+ROZSAH
+Nainstaluj tento pre-release a ověř pouze čtení dat. Nic nerezervuj, neruš,
+nepodepisuj známky ani neposílej zprávy či odpovědi škole. Konfigurace dětí
+ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
+
+1. PŘED INSTALACÍ
+- Zaznamenej aktuální verzi, stav obou EduPage entries a dostupnost známek,
+  úkolů a konzultací. Počty se přirozeně mění; nejde o pevné očekávané hodnoty.
+- Použij existující vlastní repozitář michalmedvecky/homeassistantedupage
+  v HACS. Pokud chybí, přidej jej jako vlastní repozitář typu Integrace.
+
+2. INSTALACE PŘES HACS
+- Otevři EduPage v HACS, povol výběr předběžných verzí a přes opětovné
+  stažení / výběr verze zvol přesně 0.12.1.dev2026113001.
+- Stáhni aktualizaci a restartuj Home Assistant Core.
+- Neměň domain homeassistantedupage ani adresář komponenty. Nastavení dětí
+  zůstává zachované. Wheel knihovny se instaluje automaticky z komponenty;
+  neinstaluj knihovnu ručně přes pip a neupravuj manifest.
+- Po startu vyčkej na dokončení načítání na pozadí (řádově minuty).
+  Ověř verzi integrace i požadovanou verzi wheelu v manifestu bez zveřejnění
+  přihlašovacích údajů. Obě entries musí zůstat loaded.
+
+3. NOVÉ ENTITY
+- V registru entit podle zařízení konkrétního dítěte najdi kalendář
+  Probírané učivo (Lessons) a senzor Plány výuky (Subject plans).
+  Nepředpokládej přesný entity_id: obsahuje jméno dítěte a může být upravený.
+- Kalendář obsahuje hodiny s tématem za 14 dní zpět a 7 dní dopředu.
+  Událost má předmět/téma, čas, učitele, poznámku a explicitní odkazy na
+  materiály, pokud jsou ve zdroji. Soubory nestahuj.
+- Senzor v atributu subjects ukazuje poslední skutečně odučená témata,
+  last_taught a current_basis=latest_taught. Není to odhad budoucího učiva.
+  Pokud škola neposkytuje období nebo datum, musí zůstat prázdné.
+- Zkontroluj data_stale a last_success. Prázdný nepoužívaný plán není chyba;
+  stale=true znamená, že výsledek není čerstvě potvrzený.
+
+4. POROVNÁNÍ OBSAHU (POUZE ČTENÍ)
+- Přes calendar.get_events načti pro každé dítě dostupný týden nebo
+  celý podporovaný rozsah. Nevyvolávej tvorbu ani editaci událostí.
+- Markéta: web potvrdil 19. 11. 2026 matematiku „Sčítání a odčítání do 10000“
+  a 20. 11. angličtinu „Přítomný čas průběhový - tvoření vět“.
+  Dále porovnej 18. 11. s rodičovskou aplikací, pokud je stále v rozsahu.
+- Tomáš: porovnej dostupné hodiny matematiky a angličtiny s aplikací,
+  například týden s testem 24. 11. (pokud stále spadá do načteného rozsahu).
+  Tomáš nebyl dostupný v dosavadním prohlížečovém přihlášení vývojáře.
+- Datum technického oznámení je datum úpravy, nikoli nutně datum hodiny.
+- Při kontrole po pozdějším datu neoznačuj starší hodiny mimo klouzavý
+  rozsah za chybu. Vyber jiný týden viditelný v rodičovské aplikaci.
+
+5. RELOAD A IDENTITA
+- Ulož UID a počet kalendářních událostí v jednom pevném rozsahu, pokud je
+  HA vrací. Pokud UID v rozhraní není, uveď, že živá kontrola UID nebyla možná.
+- Znovu načti obě EduPage entries. Ověř loaded, bez failed_unload a bez nové
+  reauth výzvy; známky, úkoly i konzultace musí nadále fungovat.
+- Po načtení plánů opakuj stejný kalendářní dotaz. Beze změny od učitele se
+  události nesmějí zdvojit a dostupná UID musí zůstat stejná.
+
+6. SIGNÁLY A UDÁLOSTI
+- Ve volbách EduPage ověř nové nastavení Skrýt technická oznámení h_*.
+  Výchozí hodnota je zapnuto. Technická oznámení nemají být v notifikačním
+  senzoru, ale stále slouží jako signál pro načtení obsahu.
+- Plány se obnovují po přibližně 12 h, při změně dne a po h_dailyplan /
+  h_clearplany pro dítě/třídu při běžném načtení notifikací. Dávky se slučují;
+  nejde o push. Minimální mezera úspěšných čtení je 2 min, opakování po
+  chybě nejdříve za 10 min při následujícím pollu.
+- Lze pouze poslouchat event edupage_lesson_plan_updated. Obsahuje entry_id,
+  student_id/student_name, subject_id/subject, date a uid, případně plan_id /
+  topic_id a source=subject_plan. U nedatovaného tématu může být date=null.
+- Start/reload nesmí přehrávat celý obsah jako nové změny. Novou změnu
+  čekej od školy; kvůli testu nic na EduPage neupravuj a nevyráběj falešné
+  události. Pokud žádná změna nepřišla, označ živý test signálu za neověřený.
+
+7. DIAGNOSTIKA PŘI PROBLÉMU
+- Na krátké období zapni DEBUG jen pro
+  custom_components.homeassistantedupage.learning_plans.
+- Ulož čas, verze, anonymizované entry_id/student_id, data_stale,
+  last_success a řádky Learning source loaded / Learning source failed.
+  Zachovej source, count a exception_type. Diagnostika záměrně neobsahuje
+  text plánů ani libovolnou zprávu výjimky. Poté vrať původní úroveň logování.
+- Nikam nevypisuj cookies, hesla, PHPSESSID, gsec_hash, autentizační URL,
+  celé odpovědi školy ani data jiných žáků. Text učiva není potřeba pro log.
+- Při regresi základních dat lze přes HACS vrátit předchozí dev 12
+  (0.12.1.dev2026111004) a restartovat Core; nemaž konfigurace dětí.
+
+8. VÝSLEDNÝ REPORT
+Pošli verze a čas instalace, stav obou entries, entity_id nových entit,
+počet hodin s tématem v pevném rozsahu, počet předmětů a čerstvost,
+porovnání aspoň dvou témat pro každé dítě a výsledek reloadu/UID.
+Odděl potvrzené kontroly od neověřených (příloha, skutečná změna učitele,
+případně nedostupné UID). Přihlašovací data ani surové školní odpovědi neposílej.
+
+OVĚŘENÍ PŘED VYDÁNÍM
+115 testů knihovny a 392 testů instalačního balíčku na HA 2026.10.1 i
+2026.10.2. Patří sem izolace dětí, chyby zdrojů bez reauth, stabilní UID,
+prázdné plány, změny obsahu, přílohy a reload obou entries. Živé načítání
+nového buildu v HA, Tomášův týden, skutečná příloha a následná změna od
+učitele zatím čekají na potvrzení. Vyvinuto a automaticky testováno coding
+agenty, se čtecím ověřením Markétina rodičovského webu a zpětnou vazbou uživatele.
+
+RUČNÍ INSTALACE (JEN POKUD HACS NENÍ DOSTUPNÝ)
+ZIP homeassistantedupage-0.12.1.dev2026113001.zip rozbal do /config a
+restartuj Core. HACS používá jiný asset homeassistantedupage.zip s komponentou
+přímo v kořeni; tyto dva ZIPy nezaměňuj.
