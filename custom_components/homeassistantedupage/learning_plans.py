@@ -28,6 +28,41 @@ def visible_notifications(events, hide=True):
     return [e for e in events if not hide or not raw_type(e).startswith("h_")]
 
 
+def entry_learning_cache(hass, entry):
+    """Retain bounded snapshots across reloads, never across account changes."""
+    import hashlib
+    from .const import DOMAIN
+
+    values = tuple(
+        str(entry.data.get(key, ""))
+        for key in ("subdomain", "student_id", "username", "PHPSESSID")
+    )
+    binding = hashlib.sha256(repr(values).encode()).hexdigest()
+    records = hass.data.setdefault(f"{DOMAIN}_learning_caches", {})
+    previous = records.get(entry.entry_id)
+    cache = (
+        previous[1]
+        if previous is not None and previous[0] == binding
+        else LearningPlanCache()
+    )
+    records[entry.entry_id] = (binding, cache)
+    cache.reload_pending = set(cache.sections)
+    cache.ok = {key: False for key in cache.sections}
+    cache.failures.clear()
+    return cache
+
+
+def _safe_plan_reason(exc):
+    try:
+        from edupage_api.lesson_plans import PlanDataError, PLAN_ERROR_MESSAGES
+    except ImportError:
+        return "unclassified", "Plan source failed"
+    code = getattr(exc, "code", None) if isinstance(exc, PlanDataError) else None
+    if isinstance(code, str) and code in PLAN_ERROR_MESSAGES:
+        return code, PLAN_ERROR_MESSAGES[code]
+    return "unclassified", "Plan source failed"
+
+
 class LearningPlanCache:
     """Keep successful snapshots on source failure; never replay startup events."""
 
@@ -37,6 +72,7 @@ class LearningPlanCache:
         self.signals = {}
         self.ok = {"lesson_plans": False, "subject_plans": False}
         self.failures = {}
+        self.reload_pending = set()
 
     def snapshot(self):
         return {
@@ -82,10 +118,15 @@ class LearningPlanCache:
                 and loaded.date() == now.date()
                 and now - loaded < timedelta(hours=12)
                 and not changed
+                and key not in self.reload_pending
             ):
                 continue
             # Debounce notification batches; next regular poll sees pending IDs.
-            if loaded and now - loaded < timedelta(minutes=2):
+            if (
+                loaded
+                and key not in self.reload_pending
+                and now - loaded < timedelta(minutes=2)
+            ):
                 continue
             try:
                 if key == "lesson_plans":
@@ -101,11 +142,14 @@ class LearningPlanCache:
                 self.ok[key] = False
                 self.failures[key] = now
                 # Exception messages/payloads can contain private plan contents.
+                reason_code, reason = _safe_plan_reason(exc)
                 _LOGGER.debug(
-                    "Learning source failed source=%s student_id=%s exception_type=%s",
+                    "Learning source failed source=%s student_id=%s exception_type=%s reason_code=%s reason=%s",
                     key,
                     student.person_id,
                     type(exc).__name__,
+                    reason_code,
+                    reason,
                 )
                 continue
             if key == "lesson_plans" and loaded:
@@ -165,6 +209,7 @@ class LearningPlanCache:
             )
             self.ok[key] = True
             self.failures.pop(key, None)
+            self.reload_pending.discard(key)
         data.update(self.snapshot())
 
 

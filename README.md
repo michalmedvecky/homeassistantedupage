@@ -877,3 +877,11 @@ Limits: a maximum 32-day SDK range, 400 lessons, 40 assigned subject plans,
 300 topics per subject and 1,200 topics total; topic/note text is capped at
 2,000 characters. HA current-topic attributes have an approximately 10 KB
 content budget. Changed/oversized responses fail that source safely.
+
+Successful learning-plan snapshots survive config-entry reloads within the same
+HA process, scoped to the same entry/child/account/session. Reload forces a fresh
+read; if it fails, the previous content and success time remain with stale=true.
+Changing account/session binding or deleting the entry discards that cache. This
+is in-memory reload recovery, not persistent storage across Core restarts.
+Known SDK parser failures log a fixed reason code and safe explanatory message;
+arbitrary exception text and source contents remain excluded from diagnostics.

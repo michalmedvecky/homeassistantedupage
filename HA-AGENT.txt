@@ -1,11 +1,25 @@
 EduPage — instrukce pro HA agenta: učivo a plány výuky
-Opravný build — filtry a diagnostika prázdných plánů
-Interní HACS pre-release: 0.12.1.dev2026113002
-Knihovna: edupage-api 0.13.4.dev2026113002 (přibalený wheel, bez PyPI)
+Opravný build — tematické plány po reloadu a čisté popisy
+Interní HACS pre-release: 0.12.1.dev2026113003
+Knihovna: edupage-api 0.13.4.dev2026113003 (přibalený wheel, bez PyPI)
 Repozitář: https://github.com/michalmedvecky/homeassistantedupage
-Release: https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113002
+Release: https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113003
 
-CO SE OPRAVUJE
+CO SE OPRAVUJE V TÉTO VERZI
+- Tematická čtečka podporuje seznam plánů i detail vybraného kurzu s adresářem
+  přiřazených kurzů. Rodičovský web používá oba pohledy. Zda právě tento
+  rozdíl způsobil nahlášený PlanDataError, zatím není potvrzené důvodem chyby.
+- Poslední obsah i last_success přežijí reload stejné entry se stejným účtem,
+  dítětem a session. Reload vynutí čerstvé čtení. Při jeho chybě zůstane
+  poslední obsah s data_stale=true, místo pádu senzoru na 0 a None.
+  Cache je v paměti: nepřežívá restart Core, změnu přihlášení nebo smazání entry.
+- U známých PlanDataError debug vypisuje reason_code a pevný bezpečný reason.
+  Libovolný text výjimky, odpověď školy ani text učiva se nelogují.
+- Technická historie domácích úkolů je vynechaná z poznámek lekcí; ostatní
+  poznámky jsou sloučené bez duplicit. Téma hodiny, učitel, odkazy a samostatné
+  úkoly zůstávají. Zkontroluj hlavně popisy angličtiny CHILD_B.
+
+PŘEDCHOZÍ OPRAVY ZŮSTÁVAJÍ
 - Pro třídu se používá původní podepsané classid z bootstrapu daného dítěte.
   Knihovna v objektu žáka znaménko dříve odstranila. Znaménka ID se plošně
   neignorují, aby se nepřimíchala data jiného žáka nebo třídy.
@@ -32,7 +46,7 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
 
 2. INSTALACE PŘES HACS
 - Otevři EduPage v HACS, povol výběr předběžných verzí a přes opětovné
-  stažení / výběr verze zvol přesně 0.12.1.dev2026113002.
+  stažení / výběr verze zvol přesně 0.12.1.dev2026113003.
 - Stáhni aktualizaci a restartuj Home Assistant Core.
 - Neměň domain homeassistantedupage ani adresář komponenty. Nastavení dětí
   zůstává zachované. Wheel knihovny se instaluje automaticky z komponenty;
@@ -68,6 +82,13 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
   rozsah za chybu. Vyber jiný týden viditelný v rodičovské aplikaci.
 
 5. RELOAD A IDENTITA
+- Zaznamenej počet předmětů (dříve 12 / 13), data_stale a last_success PO
+  dokončení prvního načtení na pozadí. Proveď dva reloady obou entries a vždy
+  vyčkej na dokončení úloh. Počet nemá padnout na nulu; při případné chybě
+  se musí zachovat předchozí počet a čas, pouze data_stale přejde na true.
+- Při chybě zaznamenej reason_code/bezpečný reason a Subject plan source view.
+  Příčinu neodhaduj z obecného názvu PlanDataError. Nevynucuj chybu změnou
+  školních dat ani blokováním sítě.
 - Ulož UID a počet kalendářních událostí v jednom pevném rozsahu, pokud je
   HA vrací. Pokud UID v rozhraní není, uveď, že živá kontrola UID nebyla možná.
 - Znovu načti obě EduPage entries. Ověř loaded, bez failed_unload a bez nové
@@ -98,7 +119,8 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
   Navíc uchovej řádky Daily plan coverage, Lesson parser filters a Subject
   plan filters. Obsahují jen počty a formáty ID, ne jejich hodnoty či témata.
   Důležité jsou requested_days/returned_days/missing_days, fallback_requests,
-  stages, child_id_format/member_id_formats, after_assigned/after_valid,
+  stages, child_id_format/member_id_formats, reason_code/bezpečný reason,
+  Subject plan source view, after_assigned/after_valid,
   after_class/after_year a object_class_format/raw_class_format.
 - Ulož čas, verze, anonymizované entry_id/student_id, data_stale,
   last_success a řádky Learning source loaded / Learning source failed.
@@ -107,7 +129,7 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
 - Nikam nevypisuj cookies, hesla, PHPSESSID, gsec_hash, autentizační URL,
   celé odpovědi školy ani data jiných žáků. Text učiva není potřeba pro log.
 - Při regresi základních dat lze přes HACS vrátit předchozí dev 12
-  (0.12.1.dev2026111004) a restartovat Core; nemaž konfigurace dětí.
+  (0.12.1.dev2026113002) a restartovat Core; nemaž konfigurace dětí.
 
 8. VÝSLEDNÝ REPORT
 Pošli verze a čas instalace, stav obou entries, entity_id nových entit,
@@ -117,15 +139,16 @@ Odděl potvrzené kontroly od neověřených (příloha, skutečná změna učit
 případně nedostupné UID). Přihlašovací data ani surové školní odpovědi neposílej.
 
 OVĚŘENÍ PŘED VYDÁNÍM
-120 testů knihovny a 394 testů instalačního balíčku na HA 2026.10.1 i
+124 testů knihovny a 399 testů instalačního balíčku na HA 2026.10.1 i
 2026.10.2. Patří sem izolace dětí, chyby zdrojů bez reauth, stabilní UID,
 prázdné plány, změny obsahu, přílohy a reload obou entries. Původní build
 byl živě ověřený jako stabilní pro ostatní data, ale vracel nuly u plánů.
-Obsah po této opravě, Tomášův týden, příloha a skutečná změna od učitele
-ještě vyžadují živé potvrzení. Vyvinuto a automaticky testováno coding
+Build 3002 živě potvrdil 38 / 41 hodin s tématem a opravená entity_id.
+Nová oprava reloadu a popisů, přímá shoda Tomášova týdne s aplikací, příloha
+a skutečná změna od učitele ještě vyžadují živé potvrzení. Vyvinuto a automaticky testováno coding
 agenty, se čtecím ověřením Markétina rodičovského webu a zpětnou vazbou uživatele.
 
 RUČNÍ INSTALACE (JEN POKUD HACS NENÍ DOSTUPNÝ)
-ZIP homeassistantedupage-0.12.1.dev2026113002.zip rozbal do /config a
+ZIP homeassistantedupage-0.12.1.dev2026113003.zip rozbal do /config a
 restartuj Core. HACS používá jiný asset homeassistantedupage.zip s komponentou
 přímo v kořeni; tyto dva ZIPy nezaměňuj.

@@ -10,8 +10,8 @@
     "iot_class": "cloud_polling",
     "issue_tracker": "https://github.com/michalmedvecky/homeassistantedupage/issues",
     "requirements": [
-        "edupage-api@file:///config/custom_components/homeassistantedupage/_wheels/edupage_api-0.13.4.dev2026113002-py3-none-any.whl#sha256=435098d94545de2eb4aa70d81ea9baf0200b8a72d7a3aaeb3463b43b24bf4452",
+        "edupage-api@file:///config/custom_components/homeassistantedupage/_wheels/edupage_api-0.13.4.dev2026113003-py3-none-any.whl#sha256=f0749bcf3a381d39839e88c63384edd53d520686e4dc1af72c25142b120dd3f1",
         "unidecode"
     ],
-    "version": "0.12.1.dev2026113002"
+    "version": "0.12.1.dev2026113003"
 }

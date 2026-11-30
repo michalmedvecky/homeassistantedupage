@@ -422,9 +422,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady("EduPage session could not be loaded") from None
 
 
-    from .learning_plans import LearningPlanCache, CONF_HIDE_TECHNICAL, visible_notifications, raw_type
+    from .learning_plans import entry_learning_cache, CONF_HIDE_TECHNICAL, visible_notifications, raw_type
     from homeassistant.util import dt as dt_util
-    learning_cache = LearningPlanCache()
+    learning_cache = entry_learning_cache(hass, entry)
 
     @callback
     def fire_learning_event(kind, attributes):
@@ -792,6 +792,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     deleted either way, and an orphaned session is not worth blocking removal
     for.
     """
+    hass.data.get(f"{DOMAIN}_learning_caches", {}).pop(entry.entry_id, None)
+
     phpsessid = entry.data.get(CONF_PHPSESSID)
     if not phpsessid:
         return

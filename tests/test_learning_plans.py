@@ -443,3 +443,139 @@ async def test_migrate_only_duplicated_learning_registry_ids(hass):
     assert registry.async_get(custom.entity_id) is not None
     migrate_learning_entity_ids(hass, entry)  # idempotent on later reload
     assert registry.async_get("calendar.edupage_child_lessons").id == old_id
+
+
+async def test_reload_cache_retains_subjects_and_success_time_on_failure(hass, caplog):
+    from edupage_api.lesson_plans import PlanDataError, SubjectPlan
+    from custom_components.homeassistantedupage.learning_plans import (
+        entry_learning_cache,
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "student_id": 1,
+            "username": "parent",
+            "subdomain": "school",
+            "PHPSESSID": "same",
+        },
+    )
+    cache = entry_learning_cache(hass, entry)
+    w = wrapper()
+    d = data()
+    w.get_learning_plans.side_effect = lambda student, key, *args: (
+        [SubjectPlan("p1", "2", "Math", "Teacher", ())]
+        if key == "subject_plans"
+        else [row()]
+    )
+    await cache.update(w, STUDENT, d, NOW, Mock())
+    previous = d["learning_plans_updated"]["subject_plans"]
+    reloaded = entry_learning_cache(hass, entry)
+    assert reloaded is cache
+    w.get_learning_plans.side_effect = PlanDataError("Plan source widget unavailable")
+    fresh = data()
+    with caplog.at_level(logging.DEBUG):
+        await reloaded.update(w, STUDENT, fresh, NOW + timedelta(minutes=1), Mock())
+    assert len(fresh["subject_plans"]) == 1
+    assert fresh["learning_plans_updated"]["subject_plans"] == previous
+    assert not fresh["learning_plans_ok"]["subject_plans"]
+    assert "reason_code=plan_source_widget_unavailable" in caplog.text
+    assert "reason=Plan source widget unavailable" in caplog.text
+
+
+async def test_cache_does_not_cross_changed_child_or_credentials(hass):
+    from custom_components.homeassistantedupage.learning_plans import (
+        entry_learning_cache,
+    )
+
+    entry = MockConfigEntry(domain=DOMAIN, data={"student_id": 1, "PHPSESSID": "old"})
+    entry.add_to_hass(hass)
+    old = entry_learning_cache(hass, entry)
+    old.sections["lesson_plans"] = [row()]
+    hass.config_entries.async_update_entry(
+        entry, data={"student_id": 2, "PHPSESSID": "new"}
+    )
+    new = entry_learning_cache(hass, entry)
+    assert new is not old and new.sections["lesson_plans"] == []
+
+
+async def test_unclassified_plan_error_never_logs_arbitrary_message(caplog):
+    from edupage_api.lesson_plans import PlanDataError
+
+    cache = LearningPlanCache()
+    w = wrapper()
+    w.get_learning_plans.side_effect = PlanDataError("PRIVATE_TOPIC PRIVATE_COOKIE")
+    with caplog.at_level(logging.DEBUG):
+        await cache.update(w, STUDENT, data(), NOW, Mock())
+    assert "PRIVATE" not in caplog.text
+    assert "reason_code=unclassified" in caplog.text
+
+
+@pytest.mark.parametrize("child_id", [1, 2])
+async def test_actual_entry_reload_failure_keeps_subject_snapshot(hass, child_id):
+    from edupage_api.lesson_plans import PlanDataError, SubjectPlan
+
+    await hass.async_start()
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            "username": "parent",
+            "subdomain": "school",
+            "PHPSESSID": "same-session",
+            "student_id": child_id,
+            "student_name": "Student",
+        },
+        unique_id=f"retain-{child_id}",
+    )
+    entry.add_to_hass(hass)
+    fail = False
+
+    async def plans(self, student, key, *args):
+        if key == "subject_plans":
+            if fail:
+                raise PlanDataError("Plan source widget unavailable")
+            return [SubjectPlan(str(child_id), "2", "Math", "Teacher", ())]
+        return []
+
+    student = SimpleNamespace(person_id=child_id, name="Student")
+
+    async def collect(*args, **kwargs):
+        d = data()
+        d["student"] = {"id": child_id, "name": "Student"}
+        return d
+
+    with (
+        patch.object(Edupage, "login", AsyncMock(return_value=True)),
+        patch.object(Edupage, "get_students", AsyncMock(return_value=[student])),
+        patch.object(Edupage, "get_learning_plans", plans),
+        patch.object(Edupage, "get_consultations", AsyncMock(return_value={})),
+        patch(
+            "custom_components.homeassistantedupage._collect_data", side_effect=collect
+        ),
+        patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_unload",
+            AsyncMock(return_value=True),
+        ),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        first = hass.data[DOMAIN][entry.entry_id]
+        await asyncio.wait_for(asyncio.shield(first._startup_learning_plans_task), 2)
+        before = first.data["learning_plans_updated"]["subject_plans"]
+        assert len(first.data["subject_plans"]) == 1
+        fail = True
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        updated = hass.data[DOMAIN][entry.entry_id]
+        await asyncio.wait_for(asyncio.shield(updated._startup_learning_plans_task), 2)
+        assert updated is not first and updated.learning_cache is first.learning_cache
+        assert updated.data["subject_plans"][0].plan_id == str(child_id)
+        assert updated.data["learning_plans_updated"]["subject_plans"] == before
+        assert not updated.data["learning_plans_ok"]["subject_plans"]
+        assert (
+            entry.state.value == "loaded"
+            and not hass.config_entries.flow.async_progress()
+        )
+        await hass.config_entries.async_unload(entry.entry_id)
