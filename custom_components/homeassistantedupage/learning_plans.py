@@ -171,9 +171,9 @@ class LearningPlanCache:
 class _LearningEntity(CoordinatorEntity):
     def __init__(self, coordinator, data, kind, label):
         super().__init__(coordinator)
-        from homeassistant.util import slugify
-
-        self._suggested_id = f"edupage_{slugify(data.get('name', data.get('student_name', 'student')))}_{kind}"
+        # HA prepends the device name to this base ID when has_entity_name is
+        # true. Repeating the child name here doubled it in generated IDs.
+        self._suggested_id = kind
         self.student_id = data.get("id", data.get("student_id"))
         self._attr_unique_id = f"edupage_{self.student_id}_{kind}"
         self._attr_has_entity_name = True
@@ -322,3 +322,24 @@ class EduPageSubjectPlansSensor(_LearningEntity, SensorEntity):
             "last_success": data.get("learning_plans_updated", {}).get("subject_plans"),
             "truncated": len(plans) < self.native_value,
         }
+
+
+def migrate_learning_entity_ids(hass, entry):
+    """Rename only this feature's duplicated auto-generated registry IDs."""
+    import re
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    student_id = entry.data.get("student_id")
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.name is not None:
+            continue  # Preserve a user's explicitly chosen name.
+        for kind in ("lessons", "subject_plans"):
+            if entity.unique_id != f"edupage_{student_id}_{kind}":
+                continue
+            domain, object_id = entity.entity_id.split(".", 1)
+            match = re.fullmatch(r"(edupage_.+)_\1_" + kind, object_id)
+            if match:
+                target = f"{domain}.{match[1]}_{kind}"
+                if registry.async_get(target) is None:
+                    registry.async_update_entity(entity.entity_id, new_entity_id=target)

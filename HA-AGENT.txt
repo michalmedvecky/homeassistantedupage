@@ -1,8 +1,23 @@
 EduPage — instrukce pro HA agenta: učivo a plány výuky
-Interní HACS pre-release: 0.12.1.dev2026113001
-Knihovna: edupage-api 0.13.4.dev2026113001 (přibalený wheel, bez PyPI)
+Opravný build — filtry a diagnostika prázdných plánů
+Interní HACS pre-release: 0.12.1.dev2026113002
+Knihovna: edupage-api 0.13.4.dev2026113002 (přibalený wheel, bez PyPI)
 Repozitář: https://github.com/michalmedvecky/homeassistantedupage
-Release: https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113001
+Release: https://github.com/michalmedvecky/homeassistantedupage/releases/tag/v0.12.1.dev2026113002
+
+CO SE OPRAVUJE
+- Pro třídu se používá původní podepsané classid z bootstrapu daného dítěte.
+  Knihovna v objektu žáka znaménko dříve odstranila. Znaménka ID se plošně
+  neignorují, aby se nepřimíchala data jiného žáka nebo třídy.
+- Student- N a StudentOnly- N bez mezery jsou normalizované na stejné záporné
+  číselné ID. Opačné znaménko stále označuje jinou identitu.
+- Denní čtečka kontroluje pokrytí každého dne požadovaného rozsahu. Chybějící
+  dny dočte jednotlivě; nepokrytý den je chyba zdroje, nikoli úspěšná nula.
+  Částečný rozsah je ošetřený scénář, jeho výskyt na živém serveru zatím
+  není potvrzený původním reportem.
+- Zdvojená automatická entity_id nových učebních entit se opraví při načtení.
+  unique_id a záznam entity zůstávají, vlastní názvy a vlastní ID se zachovají.
+  Zaznamenej změnu entity_id před/po pro kontrolu odkazů v automatizacích.
 
 ROZSAH
 Nainstaluj tento pre-release a ověř pouze čtení dat. Nic nerezervuj, neruš,
@@ -17,7 +32,7 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
 
 2. INSTALACE PŘES HACS
 - Otevři EduPage v HACS, povol výběr předběžných verzí a přes opětovné
-  stažení / výběr verze zvol přesně 0.12.1.dev2026113001.
+  stažení / výběr verze zvol přesně 0.12.1.dev2026113002.
 - Stáhni aktualizaci a restartuj Home Assistant Core.
 - Neměň domain homeassistantedupage ani adresář komponenty. Nastavení dětí
   zůstává zachované. Wheel knihovny se instaluje automaticky z komponenty;
@@ -77,7 +92,14 @@ ani entity nemaž, neměň přihlašovací údaje a nevynucuj reauth.
 
 7. DIAGNOSTIKA PŘI PROBLÉMU
 - Na krátké období zapni DEBUG jen pro
-  custom_components.homeassistantedupage.learning_plans.
+  custom_components.homeassistantedupage.learning_plans
+  edupage_api.lesson_plans.
+  Zapni oba loggery PŘED jedním reloadem obou entries a zachyť první načtení.
+  Navíc uchovej řádky Daily plan coverage, Lesson parser filters a Subject
+  plan filters. Obsahují jen počty a formáty ID, ne jejich hodnoty či témata.
+  Důležité jsou requested_days/returned_days/missing_days, fallback_requests,
+  stages, child_id_format/member_id_formats, after_assigned/after_valid,
+  after_class/after_year a object_class_format/raw_class_format.
 - Ulož čas, verze, anonymizované entry_id/student_id, data_stale,
   last_success a řádky Learning source loaded / Learning source failed.
   Zachovej source, count a exception_type. Diagnostika záměrně neobsahuje
@@ -95,14 +117,15 @@ Odděl potvrzené kontroly od neověřených (příloha, skutečná změna učit
 případně nedostupné UID). Přihlašovací data ani surové školní odpovědi neposílej.
 
 OVĚŘENÍ PŘED VYDÁNÍM
-115 testů knihovny a 392 testů instalačního balíčku na HA 2026.10.1 i
+120 testů knihovny a 394 testů instalačního balíčku na HA 2026.10.1 i
 2026.10.2. Patří sem izolace dětí, chyby zdrojů bez reauth, stabilní UID,
-prázdné plány, změny obsahu, přílohy a reload obou entries. Živé načítání
-nového buildu v HA, Tomášův týden, skutečná příloha a následná změna od
-učitele zatím čekají na potvrzení. Vyvinuto a automaticky testováno coding
+prázdné plány, změny obsahu, přílohy a reload obou entries. Původní build
+byl živě ověřený jako stabilní pro ostatní data, ale vracel nuly u plánů.
+Obsah po této opravě, Tomášův týden, příloha a skutečná změna od učitele
+ještě vyžadují živé potvrzení. Vyvinuto a automaticky testováno coding
 agenty, se čtecím ověřením Markétina rodičovského webu a zpětnou vazbou uživatele.
 
 RUČNÍ INSTALACE (JEN POKUD HACS NENÍ DOSTUPNÝ)
-ZIP homeassistantedupage-0.12.1.dev2026113001.zip rozbal do /config a
+ZIP homeassistantedupage-0.12.1.dev2026113002.zip rozbal do /config a
 restartuj Core. HACS používá jiný asset homeassistantedupage.zip s komponentou
 přímo v kořeni; tyto dva ZIPy nezaměňuj.

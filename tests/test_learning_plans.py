@@ -167,7 +167,7 @@ async def test_calendar_overlap_stable_uid_empty_topic_and_attachment(hass):
         calendar.unique_id
         == EduPageLessonCalendar(coordinator, data()["student"]).unique_id
     )
-    assert calendar.suggested_object_id.startswith("edupage_")
+    assert calendar.suggested_object_id == "lessons"
 
 
 async def test_optional_module_does_not_set_auth_failed(hass):
@@ -401,3 +401,45 @@ async def test_cancelled_plan_read_keeps_real_executor_under_session_lock(hass):
         await task
     assert not lock.locked() and not w.auth_failed
     w.api.switch_to_parent.assert_not_called()
+
+
+async def test_generated_learning_ids_do_not_repeat_device_name(hass):
+    from homeassistant.helpers.entity_platform import _async_derive_object_ids
+
+    c = Mock(data=data(), last_update_success=True)
+    entity = EduPageLessonCalendar(c, data()["student"])
+    entity.internal_integration_suggested_object_id = None
+    suggested, base = _async_derive_object_ids(entity, Mock(entity_namespace=None))
+    assert suggested is None and base == "lessons"
+
+
+async def test_migrate_only_duplicated_learning_registry_ids(hass):
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.homeassistantedupage.learning_plans import (
+        migrate_learning_entity_ids,
+    )
+
+    entry = MockConfigEntry(domain=DOMAIN, data={"student_id": 1})
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    entity = registry.async_get_or_create(
+        "calendar",
+        DOMAIN,
+        "edupage_1_lessons",
+        config_entry=entry,
+        suggested_object_id="edupage_child_edupage_child_lessons",
+    )
+    custom = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "edupage_1_subject_plans",
+        config_entry=entry,
+        suggested_object_id="my_custom_plans",
+    )
+    old_id = entity.id
+    migrate_learning_entity_ids(hass, entry)
+    moved = registry.async_get("calendar.edupage_child_lessons")
+    assert moved.id == old_id and moved.unique_id == "edupage_1_lessons"
+    assert registry.async_get(custom.entity_id) is not None
+    migrate_learning_entity_ids(hass, entry)  # idempotent on later reload
+    assert registry.async_get("calendar.edupage_child_lessons").id == old_id

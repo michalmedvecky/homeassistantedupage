@@ -514,6 +514,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         current_student.get("name") or stored_student_name or str(student_id),
     )
 
+    from .learning_plans import migrate_learning_entity_ids
+    migrate_learning_entity_ids(hass, entry)
+
     await hass.config_entries.async_forward_entry_setups(
         entry, ["calendar", "sensor", "event", "todo", "select", "button"]
     )
